@@ -1,6 +1,8 @@
 module Api
   module V1
     class KnowledgeController < ApplicationController
+      before_action :authenticate_user!
+
       def index
         entries = KnowledgeEntry.search_relevant(params[:q])
         entries = entries.where(category: params[:category]) if params[:category].present?

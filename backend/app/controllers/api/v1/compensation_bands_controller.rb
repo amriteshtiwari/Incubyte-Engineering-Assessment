@@ -1,6 +1,9 @@
 module Api
   module V1
     class CompensationBandsController < ApplicationController
+      before_action :authenticate_user!
+      before_action :require_hr_manager!
+
       def index
         bands = CompensationBand.includes(:country).order("countries.code ASC, compensation_bands.job_level ASC")
         bands = bands.where(country_id: params[:country_id]) if params[:country_id].present?

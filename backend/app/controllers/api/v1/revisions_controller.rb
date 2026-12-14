@@ -1,6 +1,9 @@
 module Api
   module V1
     class RevisionsController < ApplicationController
+      before_action :authenticate_user!
+      before_action :require_hr_manager!
+
       def index
         revisions = SalaryRevision.includes(employee: :country)
                                   .order(created_at: :desc)

@@ -1,6 +1,9 @@
 module Api
   module V1
     class AnalyticsController < ApplicationController
+      before_action :authenticate_user!
+      before_action :require_hr_manager!
+
       def overview
         total_employees = Employee.count
         total_payroll_usd_cents = Salary.sum(:total_usd_cents)
