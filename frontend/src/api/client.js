@@ -45,6 +45,19 @@ export const api = {
     return request(`/api/v1/employees${qs ? `?${qs}` : ""}`);
   },
   getEmployee: (id) => request(`/api/v1/employees/${id}`),
+  getPayslip: (id) => request(`/api/v1/employees/${id}/payslip`),
+  getTickets: (status = "") =>
+    request(`/api/v1/tickets${status ? `?status=${status}` : ""}`),
+  createTicket: (payload) =>
+    request("/api/v1/tickets", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  replyTicket: (id, hr_reply) =>
+    request(`/api/v1/tickets/${id}/reply`, {
+      method: "POST",
+      body: JSON.stringify({ hr_reply }),
+    }),
   simulateAdjustment: (id, payload) =>
     request(`/api/v1/employees/${id}/simulate_adjustment`, {
       method: "POST",

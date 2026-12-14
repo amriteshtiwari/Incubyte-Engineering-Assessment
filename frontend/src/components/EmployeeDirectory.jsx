@@ -75,7 +75,7 @@ export default function EmployeeDirectory({ meta, initialBandStatus = "", onSele
               setQ(e.target.value);
               setPage(1);
             }}
-            placeholder="Search 10,000 employees by name, code, email, or title..."
+            placeholder="Search people by name, employee code, email, or title..."
             className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>

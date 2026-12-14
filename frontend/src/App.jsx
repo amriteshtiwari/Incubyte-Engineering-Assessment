@@ -7,6 +7,7 @@ import EmployeeDrawer from "./components/EmployeeDrawer";
 import CompensationBandsView from "./components/CompensationBandsView";
 import RevisionsView from "./components/RevisionsView";
 import KnowledgeBaseView from "./components/KnowledgeBaseView";
+import TicketsView from "./components/TicketsView";
 import EmployeePortalView from "./components/EmployeePortalView";
 import AiCopilotDrawer from "./components/AiCopilotDrawer";
 import {
@@ -15,6 +16,7 @@ import {
   Layers,
   History,
   BookOpen,
+  MessageSquare,
   Sparkles,
   Building2,
   LogOut,
@@ -80,10 +82,11 @@ export default function App() {
   const isHr = user.role === "hr_manager";
 
   const hrTabs = [
-    { id: "analytics", label: "Analytics", icon: BarChart3 },
-    { id: "directory", label: "Employees (10,000)", icon: Users },
+    { id: "analytics", label: "Overview", icon: BarChart3 },
+    { id: "directory", label: "People Directory", icon: Users },
     { id: "bands", label: "Pay Bands", icon: Layers },
     { id: "revisions", label: "Audit Log", icon: History },
+    { id: "tickets", label: "HR Helpdesk", icon: MessageSquare },
     { id: "knowledge", label: "Knowledge Base", icon: BookOpen },
   ];
 
@@ -98,10 +101,10 @@ export default function App() {
             </div>
             <div>
               <div className="text-sm font-bold text-slate-900 leading-tight">
-                ACME Compensation Hub
+                PayPulse <span className="text-indigo-600 font-semibold text-xs">by ACME</span>
               </div>
               <div className="text-[11px] text-slate-500">
-                Global Salary Intelligence • 10,000 Employees
+                Global People, Compensation & Tax Platform
               </div>
             </div>
           </div>
@@ -196,6 +199,7 @@ export default function App() {
                 onSelectEmployee={(id) => setSelectedEmployeeId(id)}
               />
             )}
+            {tab === "tickets" && <TicketsView />}
             {tab === "knowledge" && <KnowledgeBaseView />}
           </>
         )}

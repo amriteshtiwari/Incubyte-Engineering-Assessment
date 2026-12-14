@@ -76,8 +76,8 @@ export default function LoginView({ onAuthenticated }) {
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-900">ACME Compensation Hub</h1>
-              <p className="text-xs text-slate-500">Global Salary Intelligence • 10,000 Employees</p>
+              <h1 className="text-lg font-bold text-slate-900">PayPulse <span className="text-indigo-600 font-semibold text-sm">by ACME</span></h1>
+              <p className="text-xs text-slate-500">Global Compensation, Tax & People Platform</p>
             </div>
           </div>
 
