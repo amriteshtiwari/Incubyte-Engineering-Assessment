@@ -1,4 +1,6 @@
 class Employee < ApplicationRecord
+  has_secure_password validations: false
+
   ROLES = %w[employee hr_manager].freeze
   STATUSES = %w[active on_leave terminated].freeze
 
@@ -26,6 +28,10 @@ class Employee < ApplicationRecord
 
   def full_name
     "#{first_name} #{last_name}"
+  end
+
+  def hr_manager?
+    role == "hr_manager"
   end
 
   def compensation_band

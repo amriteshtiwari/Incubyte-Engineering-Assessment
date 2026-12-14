@@ -112,6 +112,8 @@ elapsed = Benchmark.realtime do
     now = Time.current
     total_employees = 10_000
     batch_size = 1_000
+    hr_digest = BCrypt::Password.create("AcmeHR!2026")
+    emp_digest = BCrypt::Password.create("AcmeEmp!2026")
 
     # Featured demo personas at the top
     featured = [
@@ -173,6 +175,7 @@ elapsed = Benchmark.realtime do
         department_id: dept.id,
         country_id: country.id,
         role: role,
+        password_digest: role == "hr_manager" ? hr_digest : emp_digest,
         hired_on: hired_on,
         status: status,
         created_at: now,
