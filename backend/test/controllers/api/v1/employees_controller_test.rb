@@ -107,4 +107,27 @@ class Api::V1::EmployeesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "June 2024", body["payslip"]["period"]
     assert_equal 10_000_000, body["payslip"]["annual"]["base_cents"]
   end
+
+  test "GET /api/v1/employees/:id/payslip enforces hire date, format, and RBAC" do
+    emp_headers = { "Authorization" => "Bearer #{AuthToken.encode({ sub: @emp.id, role: "employee" })}" }
+
+    get "/api/v1/employees/#{@emp.id}/payslip", params: { month: "2020-01" }, headers: emp_headers
+    assert_response :unprocessable_entity
+
+    get "/api/v1/employees/#{@emp.id}/payslip", params: { month: "bad-date" }, headers: emp_headers
+    assert_response :unprocessable_entity
+
+    get "/api/v1/employees/#{@hr.id}/payslip", headers: emp_headers
+    assert_response :forbidden
+  end
+
+  test "POST /api/v1/employees/:id/simulate_adjustment previews without mutating" do
+    post "/api/v1/employees/#{@emp.id}/simulate_adjustment",
+         params: { increment_pct: 20, new_bonus_target_pct: 12 },
+         headers: @hr_headers
+    assert_response :success
+    sim = JSON.parse(response.body)
+    assert_equal 12_000_000, sim["new_base_cents"]
+    assert_equal 10_000_000, @emp.salary.reload.base_cents
+  end
 end

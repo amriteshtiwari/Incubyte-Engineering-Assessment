@@ -101,4 +101,28 @@ class Api::V1::AiControllerTest < ActionDispatch::IntegrationTest
     assert_equal true, apply_body["action"]["executed"]
     assert_equal 8_800_000, @emp.salary.reload.base_cents
   end
+
+  test "HR AI Agent handles below-band query and raise simulation without mutating" do
+    post "/api/v1/ai/ask",
+         params: { agent_type: "hr", question: "How many employees are below band?" },
+         headers: @hr_headers
+    assert_response :success
+    assert_includes JSON.parse(response.body)["answer"], "Below Band"
+
+    post "/api/v1/ai/ask",
+         params: { agent_type: "hr", question: "Simulate a 5% raise for ACME-00002" },
+         headers: @hr_headers
+    assert_response :success
+    sim_body = JSON.parse(response.body)
+    assert_equal false, sim_body["action"]["executed"]
+    assert_equal 8_000_000, @emp.salary.reload.base_cents
+  end
+
+  test "Employee AI Agent answers band position query" do
+    post "/api/v1/ai/ask",
+         params: { agent_type: "employee", question: "Where am I in my pay band?" },
+         headers: @emp_headers
+    assert_response :success
+    assert_includes JSON.parse(response.body)["answer"], "Compa-Ratio"
+  end
 end
