@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: acme_salary_development
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -28,7 +28,7 @@ services:
       PGDATABASE: acme_salary_development
       AUTO_SEED: "true"
     ports:
-      - "3000:3000"
+      - "3001:3000"
     volumes:
       - ./backend:/app
     depends_on:
@@ -40,7 +40,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     environment:
-      VITE_API_URL: http://localhost:3000
+      VITE_API_URL: http://localhost:3001
     ports:
       - "5173:5173"
     volumes:
