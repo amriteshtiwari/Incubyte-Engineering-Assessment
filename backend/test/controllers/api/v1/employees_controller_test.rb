@@ -99,4 +99,12 @@ class Api::V1::EmployeesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "in_band", body["employee"]["salary"]["band_status"]
     assert_equal "promotion", body["revision"]["adjustment_type"]
   end
+
+  test "GET /api/v1/employees/:id/payslip supports any month and resolves historical base" do
+    get "/api/v1/employees/#{@emp.id}/payslip", params: { month: "2024-06" }, headers: @hr_headers
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal "June 2024", body["payslip"]["period"]
+    assert_equal 10_000_000, body["payslip"]["annual"]["base_cents"]
+  end
 end

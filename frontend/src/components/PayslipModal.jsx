@@ -3,18 +3,27 @@ import { api } from "../api/client";
 import { formatMoney } from "../utils/format";
 import { X, Download, Printer, FileText } from "lucide-react";
 
-export default function PayslipModal({ employeeId, onClose }) {
+export default function PayslipModal({ employeeId, initialMonth, onClose }) {
+  const [selectedMonth, setSelectedMonth] = useState(
+    initialMonth || new Date().toISOString().slice(0, 7)
+  );
   const [slip, setSlip] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!employeeId) return;
     setLoading(true);
+    setError("");
     api
-      .getPayslip(employeeId)
+      .getPayslip(employeeId, selectedMonth)
       .then((res) => setSlip(res.payslip))
+      .catch((err) => {
+        setSlip(null);
+        setError(err.message);
+      })
       .finally(() => setLoading(false));
-  }, [employeeId]);
+  }, [employeeId, selectedMonth]);
 
   if (!employeeId) return null;
 
@@ -86,6 +95,13 @@ export default function PayslipModal({ employeeId, onClose }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <input
+              type="month"
+              value={selectedMonth}
+              max={new Date().toISOString().slice(0, 7)}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700"
+            />
             {slip && (
               <>
                 <button
@@ -108,8 +124,12 @@ export default function PayslipModal({ employeeId, onClose }) {
           </div>
         </div>
 
-        {loading || !slip ? (
+        {loading ? (
           <div className="p-8 text-center text-slate-400 text-sm">Generating payslip...</div>
+        ) : error ? (
+          <div className="p-8 text-center text-red-600 text-sm">{error}</div>
+        ) : !slip ? (
+          <div className="p-8 text-center text-slate-400 text-sm">No payslip data.</div>
         ) : (
           <div className="p-6 space-y-5 text-sm">
             <div className="flex flex-wrap justify-between gap-2 pb-4 border-b border-slate-200">

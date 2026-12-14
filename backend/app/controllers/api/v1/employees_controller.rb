@@ -55,16 +55,46 @@ module Api
       end
 
       def payslip
+        month_param = params[:month].presence || Date.current.strftime("%Y-%m")
+        begin
+          period_date = Date.strptime(month_param, "%Y-%m")
+        rescue ArgumentError
+          return render json: { error: "Invalid month format. Expected YYYY-MM." }, status: :unprocessable_entity
+        end
+
+        period_end = period_date.end_of_month
+        if period_end < @employee.hired_on.beginning_of_month
+          return render json: { error: "No payslip available prior to hire date (#{@employee.hired_on})." }, status: :unprocessable_entity
+        end
+
         sal = @employee.salary
         c = @employee.country
-        annual_bonus = (sal.base_cents.to_d * sal.bonus_target_pct.to_d / 100.0).round.to_i
+
+        # Resolve base salary effective in that historical month using revision history
+        later_revision = @employee.salary_revisions
+                                  .where("effective_from > ?", period_end)
+                                  .reorder(effective_from: :asc, created_at: :asc)
+                                  .first
+        effective_base_cents = later_revision ? later_revision.previous_base_cents : sal.base_cents
+        effective_bonus_pct = (later_revision&.previous_bonus_pct || sal.bonus_target_pct).to_d
+        effective_spot_cents = later_revision ? 0 : sal.spot_bonus_cents
+
+        computed = SalaryCalculator.compute(
+          base_cents: effective_base_cents,
+          country: c,
+          band: @employee.compensation_band,
+          bonus_target_pct: effective_bonus_pct,
+          spot_bonus_cents: effective_spot_cents
+        )
+
         tax_rate = c.default_tax_rate.to_f
         income_tax_pct = (tax_rate * 0.78).round(4)
         social_security_pct = (tax_rate * 0.22).round(4)
 
         render json: {
           payslip: {
-            period: Date.current.strftime("%B %Y"),
+            month: period_date.strftime("%Y-%m"),
+            period: period_date.strftime("%B %Y"),
             generated_at: Time.current,
             employee_code: @employee.employee_code,
             full_name: @employee.full_name,
@@ -76,24 +106,24 @@ module Api
             currency_code: c.currency_code,
             currency_symbol: c.currency_symbol,
             monthly: {
-              base_cents: (sal.base_cents / 12.0).round,
-              bonus_accrual_cents: (annual_bonus / 12.0).round,
-              allowance_cents: (sal.allowance_cents / 12.0).round,
-              spot_bonus_cents: (sal.spot_bonus_cents / 12.0).round,
-              gross_cents: (sal.total_local_cents / 12.0).round,
-              income_tax_cents: ((sal.total_local_cents / 12.0) * income_tax_pct).round,
-              social_security_cents: ((sal.total_local_cents / 12.0) * social_security_pct).round,
-              total_tax_cents: (sal.estimated_tax_cents / 12.0).round,
-              net_pay_cents: (sal.net_local_cents / 12.0).round
+              base_cents: (computed[:base_cents] / 12.0).round,
+              bonus_accrual_cents: (computed[:bonus_cents] / 12.0).round,
+              allowance_cents: (computed[:allowance_cents] / 12.0).round,
+              spot_bonus_cents: (computed[:spot_bonus_cents] / 12.0).round,
+              gross_cents: (computed[:total_local_cents] / 12.0).round,
+              income_tax_cents: ((computed[:total_local_cents] / 12.0) * income_tax_pct).round,
+              social_security_cents: ((computed[:total_local_cents] / 12.0) * social_security_pct).round,
+              total_tax_cents: (computed[:estimated_tax_cents] / 12.0).round,
+              net_pay_cents: (computed[:net_local_cents] / 12.0).round
             },
             annual: {
-              base_cents: sal.base_cents,
-              bonus_cents: annual_bonus,
-              allowance_cents: sal.allowance_cents,
-              spot_bonus_cents: sal.spot_bonus_cents,
-              gross_cents: sal.total_local_cents,
-              total_tax_cents: sal.estimated_tax_cents,
-              net_pay_cents: sal.net_local_cents,
+              base_cents: computed[:base_cents],
+              bonus_cents: computed[:bonus_cents],
+              allowance_cents: computed[:allowance_cents],
+              spot_bonus_cents: computed[:spot_bonus_cents],
+              gross_cents: computed[:total_local_cents],
+              total_tax_cents: computed[:estimated_tax_cents],
+              net_pay_cents: computed[:net_local_cents],
               effective_tax_rate_pct: (tax_rate * 100).round(1)
             }
           }

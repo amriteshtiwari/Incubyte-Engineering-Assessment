@@ -45,7 +45,8 @@ export const api = {
     return request(`/api/v1/employees${qs ? `?${qs}` : ""}`);
   },
   getEmployee: (id) => request(`/api/v1/employees/${id}`),
-  getPayslip: (id) => request(`/api/v1/employees/${id}/payslip`),
+  getPayslip: (id, month = "") =>
+    request(`/api/v1/employees/${id}/payslip${month ? `?month=${month}` : ""}`),
   getTickets: (status = "") =>
     request(`/api/v1/tickets${status ? `?status=${status}` : ""}`),
   createTicket: (payload) =>
