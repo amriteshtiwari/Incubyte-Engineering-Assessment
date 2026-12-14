@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -e
+
+rm -f /app/tmp/pids/server.pid
+
+echo "Waiting for PostgreSQL at ${PGHOST:-db}:${PGPORT:-5432}..."
+until pg_isready -h "${PGHOST:-db}" -p "${PGPORT:-5432}" -U "${PGUSER:-postgres}" >/dev/null 2>&1; do
+  sleep 1
+done
+
+echo "Preparing database..."
+bundle exec rails db:prepare
+
+if [ "${AUTO_SEED:-true}" = "true" ]; then
+  echo "Checking if seed is needed..."
+  bundle exec rails runner "puts Employee.count" | grep -q "^0$" && bundle exec rails db:seed || echo "Database already seeded."
+fi
+
+exec "$@"

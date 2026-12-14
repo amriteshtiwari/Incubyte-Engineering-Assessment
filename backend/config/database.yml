@@ -1,0 +1,20 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  host: <%= ENV.fetch("PGHOST", "localhost") %>
+  port: <%= ENV.fetch("PGPORT", 5432) %>
+  username: <%= ENV.fetch("PGUSER", ENV.fetch("USER", "postgres")) %>
+  password: <%= ENV.fetch("PGPASSWORD", "") %>
+
+development:
+  <<: *default
+  database: <%= ENV.fetch("PGDATABASE", "acme_salary_development") %>
+
+test:
+  <<: *default
+  database: <%= ENV.fetch("PGDATABASE_TEST", "acme_salary_test") %>
+
+production:
+  <<: *default
+  url: <%= ENV["DATABASE_URL"] %>
