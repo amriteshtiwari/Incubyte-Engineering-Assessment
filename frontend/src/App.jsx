@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "./api/client";
+import { api, getAuthToken, setAuthToken } from "./api/client";
+import LoginView from "./components/LoginView";
 import AnalyticsView from "./components/AnalyticsView";
 import EmployeeDirectory from "./components/EmployeeDirectory";
 import EmployeeDrawer from "./components/EmployeeDrawer";
@@ -16,12 +17,14 @@ import {
   BookOpen,
   Sparkles,
   Building2,
-  UserCheck,
+  LogOut,
+  ShieldCheck,
 } from "lucide-react";
 
 export default function App() {
+  const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [meta, setMeta] = useState(null);
-  const [activePersona, setActivePersona] = useState(null);
   const [tab, setTab] = useState("analytics");
   const [bandFilter, setBandFilter] = useState("");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null);
@@ -29,21 +32,52 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    api.getMeta().then((data) => {
-      setMeta(data);
-      setActivePersona(data.personas[0] || null);
-    });
+    const token = getAuthToken();
+    if (!token) {
+      setAuthChecked(true);
+      return;
+    }
+    api
+      .me()
+      .then((res) => setUser(res.user))
+      .catch(() => setAuthToken(null))
+      .finally(() => setAuthChecked(true));
   }, []);
 
-  if (!meta) {
+  useEffect(() => {
+    if (!user) return;
+    api.getMeta().then(setMeta);
+  }, [user]);
+
+  const handleLogout = () => {
+    setAuthToken(null);
+    setUser(null);
+    setMeta(null);
+    setAiOpen(false);
+    setSelectedEmployeeId(null);
+  };
+
+  if (!authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">
-        Connecting to ACME Compensation Hub...
+        Checking session...
       </div>
     );
   }
 
-  const isHr = activePersona?.role === "hr_manager";
+  if (!user) {
+    return <LoginView onAuthenticated={(u) => setUser(u)} />;
+  }
+
+  if (!meta) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">
+        Loading ACME Compensation Hub...
+      </div>
+    );
+  }
+
+  const isHr = user.role === "hr_manager";
 
   const hrTabs = [
     { id: "analytics", label: "Analytics", icon: BarChart3 },
@@ -72,25 +106,15 @@ export default function App() {
             </div>
           </div>
 
-          {/* Persona Switcher + AI Copilot Button */}
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-1.5 border border-slate-200">
-              <UserCheck className="w-4 h-4 text-indigo-600" />
-              <select
-                value={activePersona?.id || ""}
-                onChange={(e) => {
-                  const p = meta.personas.find((x) => x.id === Number(e.target.value));
-                  setActivePersona(p);
-                }}
-                className="text-xs font-medium bg-transparent text-slate-800 focus:outline-none cursor-pointer"
-              >
-                {meta.personas.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.role === "hr_manager" ? "HR Manager: " : "Employee: "}
-                    {p.full_name} ({p.country_code})
-                  </option>
-                ))}
-              </select>
+            <div className="hidden sm:flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-1.5 border border-slate-200">
+              <ShieldCheck className="w-4 h-4 text-indigo-600" />
+              <div className="text-xs">
+                <span className="font-semibold text-slate-800">{user.full_name}</span>
+                <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-700 uppercase">
+                  {isHr ? "HR Manager" : "Employee"}
+                </span>
+              </div>
             </div>
 
             <button
@@ -99,6 +123,14 @@ export default function App() {
             >
               <Sparkles className="w-3.5 h-3.5" />
               {isHr ? "HR AI Agent" : "My Pay AI"}
+            </button>
+
+            <button
+              onClick={handleLogout}
+              title="Sign Out"
+              className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -135,7 +167,7 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
         {!isHr ? (
           <EmployeePortalView
-            employeeId={activePersona?.id}
+            employeeId={user.id}
             onOpenAi={() => setAiOpen(true)}
           />
         ) : (
@@ -183,7 +215,7 @@ export default function App() {
         open={aiOpen}
         onClose={() => setAiOpen(false)}
         agentMode={isHr ? "hr" : "employee"}
-        activePersona={activePersona}
+        activePersona={user}
         onActionExecuted={() => setRefreshKey((k) => k + 1)}
       />
     </div>

@@ -62,8 +62,10 @@ export default function EmployeePortalView({ employeeId, onOpenAi }) {
             <div className="text-xl font-bold text-slate-900 mt-1">{formatMoney(emp.salary.bonus_cents, sym)}</div>
           </div>
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <div className="text-xs text-slate-500">Regional Allowance</div>
-            <div className="text-xl font-bold text-slate-900 mt-1">{formatMoney(emp.salary.allowance_cents, sym)}</div>
+            <div className="text-xs text-slate-500">Spot Bonus & Allowance</div>
+            <div className="text-xl font-bold text-slate-900 mt-1">
+              {formatMoney((emp.salary.spot_bonus_cents || 0) + emp.salary.allowance_cents, sym)}
+            </div>
           </div>
           <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
             <div className="text-xs text-emerald-700">

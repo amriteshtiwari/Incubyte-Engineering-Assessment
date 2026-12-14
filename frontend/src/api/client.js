@@ -1,8 +1,25 @@
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+
+export function getAuthToken() {
+  return localStorage.getItem("acme_auth_token") || "";
+}
+
+export function setAuthToken(token) {
+  if (token) {
+    localStorage.setItem("acme_auth_token", token);
+  } else {
+    localStorage.removeItem("acme_auth_token");
+  }
+}
 
 async function request(path, options = {}) {
+  const token = getAuthToken();
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
     ...options,
   });
   const data = await res.json().catch(() => ({}));
@@ -13,6 +30,12 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  login: (email, password) =>
+    request("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  me: () => request("/api/v1/auth/me"),
   getMeta: () => request("/api/v1/meta"),
   getAnalyticsOverview: () => request("/api/v1/analytics/overview"),
   getEmployees: (params = {}) => {
@@ -22,10 +45,10 @@ export const api = {
     return request(`/api/v1/employees${qs ? `?${qs}` : ""}`);
   },
   getEmployee: (id) => request(`/api/v1/employees/${id}`),
-  simulateAdjustment: (id, new_base_cents) =>
+  simulateAdjustment: (id, payload) =>
     request(`/api/v1/employees/${id}/simulate_adjustment`, {
       method: "POST",
-      body: JSON.stringify({ new_base_cents }),
+      body: JSON.stringify(payload),
     }),
   adjustSalary: (id, payload) =>
     request(`/api/v1/employees/${id}/adjust_salary`, {
