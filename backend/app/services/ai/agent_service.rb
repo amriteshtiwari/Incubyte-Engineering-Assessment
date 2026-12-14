@@ -142,7 +142,7 @@ module Ai
       # 3. Spend / Headcount Query by Country and/or Department
       if q.match?(/spend|payroll|cost|how much|headcount|pay/)
         scope = Employee.joins(:country, :department, :salary)
-        matched_country = Country.all.find { |c| q.include?(c.name.downcase) || q.match?(/\b#{Regexp.escape(c.code.downcase)}\b/) }
+        matched_country = Country.all.find { |c| q.include?(c.name.downcase) || @question.match?(/\b#{Regexp.escape(c.code)}\b/) }
         matched_dept = Department.all.find { |d| q.include?(d.name.downcase) || q.match?(/\b#{Regexp.escape(d.code.downcase)}\b/) }
 
         scope = scope.where(country_id: matched_country.id) if matched_country
