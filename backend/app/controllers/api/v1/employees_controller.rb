@@ -3,8 +3,8 @@ module Api
     class EmployeesController < ApplicationController
       before_action :authenticate_user!
       before_action :require_hr_manager!, only: %i[index simulate_adjustment adjust_salary]
-      before_action :set_employee, only: %i[show simulate_adjustment adjust_salary]
-      before_action :authorize_self_or_hr!, only: %i[show]
+      before_action :set_employee, only: %i[show payslip simulate_adjustment adjust_salary]
+      before_action :authorize_self_or_hr!, only: %i[show payslip]
 
       def index
         scope = Employee.includes(:country, :department, :salary).joins(:salary)
@@ -51,6 +51,52 @@ module Api
           revisions: @employee.salary_revisions.limit(20).as_json(
             only: %i[id previous_base_cents new_base_cents previous_bonus_pct new_bonus_pct spot_bonus_cents adjustment_type change_pct reason changed_by effective_from created_at]
           )
+        }
+      end
+
+      def payslip
+        sal = @employee.salary
+        c = @employee.country
+        annual_bonus = (sal.base_cents.to_d * sal.bonus_target_pct.to_d / 100.0).round.to_i
+        tax_rate = c.default_tax_rate.to_f
+        income_tax_pct = (tax_rate * 0.78).round(4)
+        social_security_pct = (tax_rate * 0.22).round(4)
+
+        render json: {
+          payslip: {
+            period: Date.current.strftime("%B %Y"),
+            generated_at: Time.current,
+            employee_code: @employee.employee_code,
+            full_name: @employee.full_name,
+            email: @employee.email,
+            job_title: @employee.job_title,
+            job_level: @employee.job_level,
+            department: @employee.department.name,
+            country: c.name,
+            currency_code: c.currency_code,
+            currency_symbol: c.currency_symbol,
+            monthly: {
+              base_cents: (sal.base_cents / 12.0).round,
+              bonus_accrual_cents: (annual_bonus / 12.0).round,
+              allowance_cents: (sal.allowance_cents / 12.0).round,
+              spot_bonus_cents: (sal.spot_bonus_cents / 12.0).round,
+              gross_cents: (sal.total_local_cents / 12.0).round,
+              income_tax_cents: ((sal.total_local_cents / 12.0) * income_tax_pct).round,
+              social_security_cents: ((sal.total_local_cents / 12.0) * social_security_pct).round,
+              total_tax_cents: (sal.estimated_tax_cents / 12.0).round,
+              net_pay_cents: (sal.net_local_cents / 12.0).round
+            },
+            annual: {
+              base_cents: sal.base_cents,
+              bonus_cents: annual_bonus,
+              allowance_cents: sal.allowance_cents,
+              spot_bonus_cents: sal.spot_bonus_cents,
+              gross_cents: sal.total_local_cents,
+              total_tax_cents: sal.estimated_tax_cents,
+              net_pay_cents: sal.net_local_cents,
+              effective_tax_rate_pct: (tax_rate * 100).round(1)
+            }
+          }
         }
       end
 

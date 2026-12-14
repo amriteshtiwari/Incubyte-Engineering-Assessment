@@ -8,6 +8,7 @@ class Employee < ApplicationRecord
   belongs_to :country
   has_one :salary, dependent: :destroy
   has_many :salary_revisions, -> { order(created_at: :desc) }, dependent: :destroy
+  has_many :tickets, dependent: :destroy
 
   validates :employee_code, presence: true, uniqueness: true
   validates :first_name, :last_name, :job_title, :hired_on, presence: true

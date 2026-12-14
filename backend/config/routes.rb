@@ -10,8 +10,15 @@ Rails.application.routes.draw do
 
       resources :employees, only: %i[index show] do
         member do
+          get :payslip
           post :simulate_adjustment
           post :adjust_salary
+        end
+      end
+
+      resources :tickets, only: %i[index create] do
+        member do
+          post :reply
         end
       end
 
