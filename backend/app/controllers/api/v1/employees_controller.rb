@@ -1,0 +1,134 @@
+module Api
+  module V1
+    class EmployeesController < ApplicationController
+      before_action :set_employee, only: %i[show simulate_adjustment adjust_salary]
+
+      def index
+        scope = Employee.includes(:country, :department, :salary)
+                        .joins(:salary)
+
+        scope = scope.search_term(params[:q]) if params[:q].present?
+        scope = scope.where(country_id: params[:country_id]) if params[:country_id].present?
+        scope = scope.where(department_id: params[:department_id]) if params[:department_id].present?
+        scope = scope.where(job_level: params[:job_level]) if params[:job_level].present?
+        scope = scope.where(salaries: { band_status: params[:band_status] }) if params[:band_status].present?
+
+        sort_col = case params[:sort_by]
+                   when "total_usd" then "salaries.total_usd_cents"
+                   when "compa_ratio" then "salaries.compa_ratio"
+                   when "name" then "employees.last_name"
+                   when "level" then "employees.job_level"
+                   else "employees.employee_code"
+                   end
+        sort_dir = params[:sort_dir] == "desc" ? "DESC" : "ASC"
+
+        page = [params.fetch(:page, 1).to_i, 1].max
+        per_page = [[params.fetch(:per_page, 25).to_i, 1].max, 100].min
+
+        total_count = scope.count
+        records = scope.order(Arel.sql("#{sort_col} #{sort_dir}"))
+                       .offset((page - 1) * per_page)
+                       .limit(per_page)
+
+        render json: {
+          data: records.map { |e| serialize_summary(e) },
+          meta: {
+            page: page,
+            per_page: per_page,
+            total_count: total_count,
+            total_pages: (total_count.to_f / per_page).ceil
+          }
+        }
+      end
+
+      def show
+        band = @employee.compensation_band
+        render json: {
+          employee: serialize_summary(@employee),
+          band: band&.as_json(only: %i[id job_level min_cents mid_cents max_cents bonus_target_pct]),
+          revisions: @employee.salary_revisions.limit(20).as_json(
+            only: %i[id previous_base_cents new_base_cents change_pct reason changed_by effective_from created_at]
+          )
+        }
+      end
+
+      def simulate_adjustment
+        new_base_cents = params.require(:new_base_cents).to_i
+        return render json: { error: "new_base_cents must be positive" }, status: :unprocessable_entity if new_base_cents <= 0
+
+        simulation = SalaryCalculator.simulate_adjustment(employee: @employee, new_base_cents: new_base_cents)
+        render json: simulation
+      end
+
+      def adjust_salary
+        new_base_cents = params.require(:new_base_cents).to_i
+        reason = params.require(:reason)
+        changed_by = params.fetch(:changed_by, "Maya Lin (ACME-00001)")
+        effective_from = params[:effective_from].present? ? Date.parse(params[:effective_from]) : Date.current
+
+        return render json: { error: "new_base_cents must be positive" }, status: :unprocessable_entity if new_base_cents <= 0
+
+        result = SalaryCalculator.apply_adjustment!(
+          employee: @employee,
+          new_base_cents: new_base_cents,
+          reason: reason,
+          changed_by: changed_by,
+          effective_from: effective_from
+        )
+
+        render json: {
+          employee: serialize_summary(@employee.reload),
+          revision: result[:revision].as_json(only: %i[id previous_base_cents new_base_cents change_pct reason changed_by effective_from created_at])
+        }
+      end
+
+      private
+
+      def set_employee
+        @employee = Employee.includes(:country, :department, :salary).find(params[:id])
+      end
+
+      def serialize_summary(emp)
+        sal = emp.salary
+        c = emp.country
+        bonus_cents = (sal.base_cents.to_d * sal.bonus_target_pct.to_d / 100.0).round.to_i
+        {
+          id: emp.id,
+          employee_code: emp.employee_code,
+          first_name: emp.first_name,
+          last_name: emp.last_name,
+          full_name: emp.full_name,
+          email: emp.email,
+          job_title: emp.job_title,
+          job_level: emp.job_level,
+          role: emp.role,
+          status: emp.status,
+          hired_on: emp.hired_on,
+          department: { id: emp.department.id, code: emp.department.code, name: emp.department.name },
+          country: {
+            id: c.id,
+            code: c.code,
+            name: c.name,
+            currency_code: c.currency_code,
+            currency_symbol: c.currency_symbol,
+            fx_to_usd: c.fx_to_usd.to_f,
+            default_tax_rate: c.default_tax_rate.to_f
+          },
+          salary: {
+            base_cents: sal.base_cents,
+            bonus_target_pct: sal.bonus_target_pct.to_f,
+            bonus_cents: bonus_cents,
+            allowance_cents: sal.allowance_cents,
+            total_local_cents: sal.total_local_cents,
+            estimated_tax_cents: sal.estimated_tax_cents,
+            net_local_cents: sal.net_local_cents,
+            total_usd_cents: sal.total_usd_cents,
+            compa_ratio: sal.compa_ratio.to_f,
+            band_status: sal.band_status,
+            effective_from: sal.effective_from
+          }
+        }
+      end
+    end
+  end
+end
