@@ -21,6 +21,21 @@ class Api::V1::AiControllerTest < ActionDispatch::IntegrationTest
       max_cents: 13_000_000,
       bonus_target_pct: 10.0
     )
+    @hr = Employee.create!(
+      employee_code: "ACME-00001",
+      first_name: "Maya",
+      last_name: "Lin",
+      email: "maya.ai@acme.io",
+      job_title: "VP People",
+      job_level: "L6",
+      department: @dept,
+      country: @country,
+      role: "hr_manager",
+      hired_on: Date.new(2023, 1, 1),
+      status: "active"
+    )
+    @hr_headers = { "Authorization" => "Bearer #{AuthToken.encode({ sub: @hr.id, role: "hr_manager" })}" }
+
     @emp = Employee.create!(
       employee_code: "ACME-00002",
       first_name: "Aarav",
@@ -34,6 +49,8 @@ class Api::V1::AiControllerTest < ActionDispatch::IntegrationTest
       hired_on: Date.new(2024, 1, 1),
       status: "active"
     )
+    @emp_headers = { "Authorization" => "Bearer #{AuthToken.encode({ sub: @emp.id, role: "employee" })}" }
+
     c = SalaryCalculator.compute(base_cents: 8_000_000, country: @country, band: @band)
     @emp.create_salary!(
       base_cents: c[:base_cents],
@@ -50,30 +67,35 @@ class Api::V1::AiControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "Employee AI Agent explains salary calculation scoped to employee" do
-    post "/api/v1/ai/ask", params: {
-      agent_type: "employee",
-      employee_id: @emp.id,
-      question: "How is my salary and net pay calculated?"
-    }
+    post "/api/v1/ai/ask",
+         params: {
+           agent_type: "hr", # even if employee tries hr, backend forces employee scope
+           question: "How is my salary and net pay calculated?"
+         },
+         headers: @emp_headers
     assert_response :success
     body = JSON.parse(response.body)
     assert_includes body["answer"], "Base Salary"
     assert_includes body["answer"], "Estimated Net Pay"
   end
 
-  test "HR AI Agent answers org spend and executes raise simulation and apply" do
-    post "/api/v1/ai/ask", params: {
-      agent_type: "hr",
-      question: "How much do we spend on Engineering in Germany?"
-    }
+  test "HR AI Agent answers org spend and executes raise apply" do
+    post "/api/v1/ai/ask",
+         params: {
+           agent_type: "hr",
+           question: "How much do we spend on Engineering in Germany?"
+         },
+         headers: @hr_headers
     assert_response :success
     body = JSON.parse(response.body)
     assert_includes body["answer"], "Engineering in Germany"
 
-    post "/api/v1/ai/ask", params: {
-      agent_type: "hr",
-      question: "Apply a 10% raise for ACME-00002 reason Market alignment"
-    }
+    post "/api/v1/ai/ask",
+         params: {
+           agent_type: "hr",
+           question: "Apply a 10% raise for ACME-00002 reason Market alignment"
+         },
+         headers: @hr_headers
     assert_response :success
     apply_body = JSON.parse(response.body)
     assert_equal true, apply_body["action"]["executed"]

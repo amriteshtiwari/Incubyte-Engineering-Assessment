@@ -29,10 +29,11 @@ class Api::V1::AnalyticsControllerTest < ActionDispatch::IntegrationTest
       job_level: "L2",
       department: @dept,
       country: @country,
-      role: "employee",
+      role: "hr_manager",
       hired_on: Date.new(2024, 2, 1),
       status: "active"
     )
+    @headers = { "Authorization" => "Bearer #{AuthToken.encode({ sub: emp.id, role: "hr_manager" })}" }
     c = SalaryCalculator.compute(base_cents: 8_000_000, country: @country, band: @band)
     emp.create_salary!(
       base_cents: c[:base_cents],
@@ -49,7 +50,7 @@ class Api::V1::AnalyticsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "GET /api/v1/analytics/overview returns aggregated org metrics" do
-    get "/api/v1/analytics/overview"
+    get "/api/v1/analytics/overview", headers: @headers
     assert_response :success
     body = JSON.parse(response.body)
     assert_equal 1, body["summary"]["total_employees"]

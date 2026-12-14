@@ -20,6 +20,29 @@ class Api::V1::EmployeesControllerTest < ActionDispatch::IntegrationTest
       max_cents: 17_000_000,
       bonus_target_pct: 10.0
     )
+    @band_l4 = CompensationBand.create!(
+      country: @country,
+      job_level: "L4",
+      min_cents: 15_000_000,
+      mid_cents: 18_000_000,
+      max_cents: 21_000_000,
+      bonus_target_pct: 12.0
+    )
+    @hr = Employee.create!(
+      employee_code: "ACME-00001",
+      first_name: "Maya",
+      last_name: "Lin",
+      email: "maya.emp@acme.io",
+      job_title: "VP People",
+      job_level: "L6",
+      department: @dept,
+      country: @country,
+      role: "hr_manager",
+      hired_on: Date.new(2022, 1, 1),
+      status: "active"
+    )
+    @hr_headers = { "Authorization" => "Bearer #{AuthToken.encode({ sub: @hr.id, role: "hr_manager" })}" }
+
     @emp = Employee.create!(
       employee_code: "ACME-00100",
       first_name: "Aarav",
@@ -49,21 +72,31 @@ class Api::V1::EmployeesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "GET /api/v1/employees supports search and band_status filter" do
-    get "/api/v1/employees", params: { q: "Aarav", band_status: "below_band" }
+    get "/api/v1/employees", params: { q: "Aarav", band_status: "below_band" }, headers: @hr_headers
     assert_response :success
     body = JSON.parse(response.body)
     assert_equal 1, body["meta"]["total_count"]
     assert_equal "ACME-00100", body["data"].first["employee_code"]
   end
 
-  test "POST /api/v1/employees/:id/adjust_salary updates salary and returns revision" do
-    post "/api/v1/employees/#{@emp.id}/adjust_salary", params: {
-      new_base_cents: 14_000_000,
-      reason: "Promotion to Midpoint"
-    }
+  test "POST /api/v1/employees/:id/adjust_salary supports increment_pct, bonus, spot bonus, and promotion" do
+    post "/api/v1/employees/#{@emp.id}/adjust_salary",
+         params: {
+           increment_pct: 50,
+           new_bonus_target_pct: 15,
+           spot_bonus_cents: 500_000,
+           new_job_level: "L4",
+           adjustment_type: "promotion",
+           reason: "Promotion to Staff Engineer"
+         },
+         headers: @hr_headers
     assert_response :success
     body = JSON.parse(response.body)
+    assert_equal "L4", body["employee"]["job_level"]
+    assert_equal 15_000_000, body["employee"]["salary"]["base_cents"]
+    assert_equal 15.0, body["employee"]["salary"]["bonus_target_pct"]
+    assert_equal 500_000, body["employee"]["salary"]["spot_bonus_cents"]
     assert_equal "in_band", body["employee"]["salary"]["band_status"]
-    assert_equal "Promotion to Midpoint", body["revision"]["reason"]
+    assert_equal "promotion", body["revision"]["adjustment_type"]
   end
 end
